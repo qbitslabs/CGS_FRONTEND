@@ -1,7 +1,7 @@
-/* Patient invoices, cloud subscription, and Meta ads billing reads.
+/* Patient invoices and cloud subscription billing reads.
  * Create marks paid; appointment invoices go out on WhatsApp, not print. */
 import { cgs_api } from '../api/client';
-import { BillingSummary, CloudApiBillingSummary, Invoice, MetaAdsSummary, PaymentMethod, PaymentStatus } from '../types';
+import { BillingSummary, CloudApiBillingSummary, Invoice, PaymentMethod, PaymentStatus } from '../types';
 import { PaginatedResult } from './lead.service';
 
 export interface InvoiceFilterOptions {
@@ -67,32 +67,6 @@ export class BillingService {
       },
       cloudInvoices: [],
     };
-  }
-
-  static async getMetaAdsPerformance(): Promise<MetaAdsSummary> {
-    const empty: MetaAdsSummary = {
-      totalMonthlyAdSpend: 0,
-      monthlyBudget: 25000,
-      totalLeadsGenerated: 0,
-      avgCostPerLead: 0,
-      totalImpressions: 0,
-      totalClicks: 0,
-      avgCtr: 0,
-      roas: 0,
-      campaigns: [],
-      creatives: [],
-    };
-
-    try {
-      const meta = await cgs_api.get<MetaAdsSummary>('/meta/overview');
-      if (meta && typeof meta.totalMonthlyAdSpend === 'number') {
-        return meta;
-      }
-    } catch {
-      // Meta ads is optional on the billing page — do not fail the whole load.
-    }
-
-    return empty;
   }
 
   static async getInvoices(options: InvoiceFilterOptions = {}): Promise<PaginatedResult<Invoice>> {

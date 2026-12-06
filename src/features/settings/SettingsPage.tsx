@@ -21,6 +21,7 @@ import {
   Edit2,
   Trash2,
   Info,
+  CircleHelp,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -467,8 +468,6 @@ export const SettingsPage: React.FC = () => {
         </div>
       )}
 
-      <ChangePasswordCard />
-
       {/* Settings Navigation Tabs */}
       <Tabs
         tabs={[
@@ -477,13 +476,16 @@ export const SettingsPage: React.FC = () => {
           { key: 'doctors', label: 'Doctors & Specialists', icon: <Users size={15} /> },
           { key: 'ai', label: 'AI Receptionist', icon: <Bot size={15} /> },
           { key: 'whatsapp', label: 'WhatsApp Connection', icon: <MessageCircle size={15} /> },
+          { key: 'help', label: 'Help', icon: <CircleHelp size={15} /> },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
       />
 
-      {/* Tab 1: Clinic Profile */}
+      {/* Tab 1: Clinic Profile — password change stays on this tab only */}
       {activeTab === 'profile' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <ChangePasswordCard />
         <Card padding="lg">
           <CardHeader>
             <div>
@@ -565,6 +567,7 @@ export const SettingsPage: React.FC = () => {
             )}
           </form>
         </Card>
+        </div>
       )}
 
       {/* Tab 2: Clinical Services */}
@@ -674,6 +677,53 @@ export const SettingsPage: React.FC = () => {
       {/* Tab 3: Doctors Roster */}
       {activeTab === 'doctors' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <Card padding="lg">
+            <CardHeader>
+              <div>
+                <CardTitle>Appointment booking window</CardTitle>
+                <CardDescription>
+                  New appointments can be booked from today through this many days ahead. Example: 7 days on 1 Dec allows dates through 8 Dec.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {([7, 14, 30] as const).map((days) => {
+                  const selected = (profile?.bookingHorizonDays || 7) === days;
+                  return (
+                    <button
+                      key={days}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={async () => {
+                        if (!profile) return;
+                        const next = { ...profile, bookingHorizonDays: days };
+                        setProfile(next);
+                        try {
+                          await ClinicServiceApi.updateClinicProfile({ bookingHorizonDays: days } as Partial<ClinicProfile>);
+                          toast.success('Booking window saved', `Appointments can be booked up to ${days} days ahead.`);
+                        } catch {
+                          toast.error('Could not save the booking window');
+                        }
+                      }}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 8,
+                        fontSize: 13,
+                        fontWeight: selected ? 700 : 500,
+                        backgroundColor: selected ? 'var(--c-primary-50)' : '#f8fafc',
+                        color: selected ? 'var(--c-primary-900)' : 'var(--c-slate-600)',
+                        border: selected ? '2px solid var(--c-primary-600)' : '1px solid #cbd5e1',
+                        cursor: canEdit ? 'pointer' : 'default',
+                      }}
+                    >
+                      {days} days
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
           <Card padding="lg">
             <CardHeader style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
               <div>
@@ -1110,6 +1160,47 @@ export const SettingsPage: React.FC = () => {
                 </div>
                 <div style={{ fontSize: '12px', color: '#166534' }}>
                   Incoming patient messages on WhatsApp will seamlessly appear in the Live Conversations Inbox in real time.
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === 'help' && (
+        <Card padding="lg">
+          <CardHeader>
+            <div>
+              <CardTitle>Help & support</CardTitle>
+              <CardDescription>Reach the QBITS Labs team if something in the clinic app is blocked or unclear.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 14,
+                padding: 16,
+                backgroundColor: 'var(--c-slate-50)',
+                border: '1px solid var(--border-light)',
+                borderRadius: 'var(--radius-md)',
+                maxWidth: 520,
+              }}
+            >
+              <Mail size={20} color="var(--c-primary-700)" />
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Support email
+                </div>
+                <a
+                  href="mailto:support@qbitslabs.com"
+                  style={{ display: 'inline-block', marginTop: 4, fontSize: 16, fontWeight: 700, color: 'var(--c-primary-800)' }}
+                >
+                  support@qbitslabs.com
+                </a>
+                <div style={{ marginTop: 6, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                  Write from your clinic email and include the clinic name so we can find your account quickly.
                 </div>
               </div>
             </div>

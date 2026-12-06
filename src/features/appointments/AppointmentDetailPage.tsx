@@ -52,6 +52,7 @@ export const AppointmentDetailPage: React.FC = () => {
   const [isSameDayAllowed, setIsSameDayAllowed] = useState(true);
   const [sameDayNotice, setSameDayNotice] = useState('');
   const [minRescheduleDate, setMinRescheduleDate] = useState('');
+  const [bookMaxDate, setBookMaxDate] = useState(ClinicServiceApi.bookingDateBounds(7).max);
   const [rescheduleSlots, setRescheduleSlots] = useState<{
     isDoctorOnLeave?: boolean;
     isDoctorOffDuty?: boolean;
@@ -75,6 +76,8 @@ export const AppointmentDetailPage: React.FC = () => {
       try {
         const apt = await AppointmentService.getAppointmentById(id);
         setAppointment(apt);
+        const clinic = await ClinicServiceApi.getClinicProfile().catch(() => null);
+        setBookMaxDate(ClinicServiceApi.bookingDateBounds(clinic?.bookingHorizonDays || 7).max);
         setNewDate(apt.date);
         setNewTime(apt.time);
       } catch (err: any) {
@@ -586,7 +589,8 @@ export const AppointmentDetailPage: React.FC = () => {
             <Input
               label="New Appointment Date"
               type="date"
-              min={minRescheduleDate || new Date().toISOString().split('T')[0]}
+              min={minRescheduleDate || ClinicServiceApi.bookingDateBounds(7).min}
+              max={bookMaxDate}
               value={newDate}
               onChange={(e) => setNewDate(e.target.value)}
               required

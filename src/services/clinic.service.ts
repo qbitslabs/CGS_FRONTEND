@@ -212,6 +212,17 @@ export class ClinicServiceApi {
     return mapDoctors(clinic);
   }
 
+  static bookingDateBounds(horizonDays = 7) {
+    const days = [7, 14, 30].includes(horizonDays) ? horizonDays : 7;
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(end.getDate() + days);
+    const ymd = (value: Date) =>
+      `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+    return { min: ymd(start), max: ymd(end), horizonDays: days };
+  }
+
   static mapAiFromProfile(clinic: any): AIReceptionistConfig {
     return mapAiConfig(clinic);
   }

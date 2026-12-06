@@ -2,15 +2,20 @@
  * No demo accounts or hardcoded doctor names on this screen. */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Lock, Mail, Shield, User, ArrowRight } from 'lucide-react';
+import { Activity, Lock, Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button, Input, Card } from '../../components/ui';
+import { AuthService } from '../../services/auth.service';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -30,18 +35,32 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickLogin = async (role: 'doctor' | 'employee') => {
+  const sendResetCode = async () => {
+    setError('');
+    setNote('');
+    setIsLoading(true);
+    try {
+      await AuthService.sendForgotPasswordOtp(email.trim());
+      setNote('A 6-digit code was sent to that email.');
+    } catch (err: any) {
+      setError(err.message || 'Could not send the code.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError('');
     setIsLoading(true);
-    const targetEmail = role === 'doctor' ? 'doctor@clinicgrowth.com' : 'employee@clinicgrowth.com';
-    const targetPass = role === 'doctor' ? 'Doctor123!' : 'Employee123!';
-    setEmail(targetEmail);
-    setPassword(targetPass);
     try {
-      await login(targetEmail, targetPass);
-      navigate('/dashboard');
+      await AuthService.resetForgotPassword(email.trim(), otp.trim(), newPassword);
+      setForgotOpen(false);
+      setOtp('');
+      setNewPassword('');
+      setNote('Password updated. Sign in with the new password.');
     } catch (err: any) {
-      setError(err.message || 'Quick login failed. Please check credentials.');
+      setError(err.message || 'Could not update the password.');
     } finally {
       setIsLoading(false);
     }
@@ -142,65 +161,46 @@ export const LoginPage: React.FC = () => {
             >
               Sign In to Clinic Dashboard
             </Button>
+            <button
+              type="button"
+              onClick={() => { setForgotOpen((open) => !open); setError(''); }}
+              style={{ background: 'none', border: 'none', color: 'var(--c-primary-700)', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}
+            >
+              Forgot password
+            </button>
+            {note ? <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{note}</span> : null}
           </form>
 
-          {/* Quick Login Development Selector */}
-          <div
-            style={{
-              marginTop: '24px',
-              paddingTop: '20px',
-              borderTop: '1px solid var(--border-light)',
-            }}
-          >
-            <div
-              style={{
-                fontSize: '12px',
-                fontWeight: 600,
-                color: 'var(--c-slate-500)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-                marginBottom: '10px',
-                textAlign: 'center',
-              }}
-            >
-              One-Click Development Access
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={() => handleQuickLogin('doctor')}
-                leftIcon={<Shield size={16} color="var(--c-primary-700)" />}
-                style={{
-                  backgroundColor: '#f0fdfa',
-                  borderColor: '#99f6e4',
-                  justifyContent: 'center',
-                }}
-              >
-                Doctor Role
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={() => handleQuickLogin('employee')}
-                leftIcon={<User size={16} color="#d97706" />}
-                style={{
-                  backgroundColor: '#fffbeb',
-                  borderColor: '#fde68a',
-                  justifyContent: 'center',
-                }}
-              >
-                Employee Role
-              </Button>
-            </div>
-          </div>
+          {forgotOpen ? (
+            <form onSubmit={resetPassword} style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: 16 }}>
+              <Input
+                label="Email code"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="6-digit code"
+                required
+              />
+              <Input
+                label="New password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={8}
+                required
+              />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Button type="button" variant="outline" onClick={sendResetCode} disabled={isLoading}>
+                  Send code
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  Set new password
+                </Button>
+              </div>
+            </form>
+          ) : null}
         </Card>
-
-        
       </div>
     </div>
   );

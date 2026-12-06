@@ -68,11 +68,27 @@ export class AuthService {
     }
   }
 
-  static async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    await cgs_api.post('/auth/change-password', { currentPassword, newPassword });
+  static async sendChangePasswordOtp(): Promise<void> {
+    await cgs_api.post('/auth/change-password/otp', {});
+  }
+
+  static async changePassword(currentPassword: string, newPassword: string, otp: string): Promise<void> {
+    await cgs_api.post('/auth/change-password', { currentPassword, newPassword, otp });
     this.currentUser = null;
     setAccessToken(null);
     localStorage.removeItem('cgs_access_token');
     localStorage.removeItem('cgs_current_user');
+  }
+
+  static async sendForgotPasswordOtp(email: string): Promise<void> {
+    await cgs_api.post('/auth/forgot-password', { email: email.trim().toLowerCase() });
+  }
+
+  static async resetForgotPassword(email: string, otp: string, newPassword: string): Promise<void> {
+    await cgs_api.post('/auth/reset-password', {
+      email: email.trim().toLowerCase(),
+      otp,
+      newPassword,
+    });
   }
 }

@@ -36,7 +36,7 @@ export function getAccessToken() {
 }
 
 function isAuthPath(url: string) {
-  return url.includes('/auth/login') || url.includes('/auth/refresh');
+  return url.includes('/auth/login') || url.includes('/auth/refresh') || url.includes('/auth/forgot-password') || url.includes('/auth/reset-password');
 }
 
 class ApiClient {

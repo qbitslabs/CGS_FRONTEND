@@ -8,15 +8,32 @@ export const ChangePasswordCard: React.FC = () => {
   const { logout } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const sendCode = async () => {
+    setError('');
+    setNote('');
+    setSending(true);
+    try {
+      await AuthService.sendChangePasswordOtp();
+      setNote('A 6-digit code was sent to your email.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not send the code.');
+    } finally {
+      setSending(false);
+    }
+  };
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
     setSaving(true);
     try {
-      await AuthService.changePassword(currentPassword, newPassword);
+      await AuthService.changePassword(currentPassword, newPassword, otp.trim());
       await logout();
     } catch (err: any) {
       setError(err?.message || 'Could not update password.');
@@ -49,8 +66,21 @@ export const ChangePasswordCard: React.FC = () => {
             minLength={8}
             required
           />
+          <Input
+            label="Email code"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value)}
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="6-digit code"
+            required
+          />
+          {note ? <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>{note}</span> : null}
           {error ? <span style={{ color: 'var(--status-error)', fontSize: 13 }}>{error}</span> : null}
-          <div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button type="button" variant="outline" disabled={sending} onClick={sendCode}>
+              {sending ? 'Sending…' : 'Send code'}
+            </Button>
             <Button type="submit" disabled={saving}>
               {saving ? 'Updating…' : 'Update password'}
             </Button>

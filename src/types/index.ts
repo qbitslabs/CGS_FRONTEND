@@ -39,8 +39,7 @@ export type Permission =
   | 'billing.view'
   | 'billing.manage'
   | 'billing.crm_view'
-  | 'billing.crm_manage'
-  | 'billing.meta_ads_view';
+  | 'billing.crm_manage';
 
 export type LeadStatus =
   | 'New'
@@ -259,6 +258,7 @@ export interface ClinicProfile {
   postalCode: string;
   workingHours: string;
   timezone: string;
+  bookingHorizonDays?: number;
 }
 
 export interface AIReceptionistConfig {
@@ -381,50 +381,4 @@ export interface CloudApiBillingSummary {
     brand: string;
   };
   cloudInvoices: CloudInvoice[];
-}
-
-export interface MetaAdCampaign {
-  id: string;
-  name: string;
-  objective: string;
-  platform: 'Instagram & Facebook' | 'Instagram Reels' | 'Facebook Feed' | 'WhatsApp Click-to-Chat';
-  status: 'Active' | 'Paused' | 'Completed';
-  dailyBudget: number;
-  spentAmount: number;
-  impressions: number;
-  clicks: number;
-  ctr: number;
-  leadsGenerated: number;
-  costPerLead: number;
-  startDate: string;
-}
-
-export interface MetaAdCreative {
-  id: string;
-  campaignId: string;
-  title: string;
-  targetProcedure: string;
-  headline: string;
-  primaryText: string;
-  format: 'Video Reel' | 'Carousel 3D' | 'Single Image' | 'Story';
-  thumbnailColor: string;
-  impressions: number;
-  clicks: number;
-  ctr: number;
-  leadsGenerated: number;
-  costPerLead: number;
-  status: 'Active' | 'Paused';
-}
-
-export interface MetaAdsSummary {
-  totalMonthlyAdSpend: number;
-  monthlyBudget: number;
-  totalLeadsGenerated: number;
-  avgCostPerLead: number;
-  totalImpressions: number;
-  totalClicks: number;
-  avgCtr: number;
-  roas: number;
-  campaigns: MetaAdCampaign[];
-  creatives: MetaAdCreative[];
 }

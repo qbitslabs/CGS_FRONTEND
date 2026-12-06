@@ -79,6 +79,8 @@ export const AppointmentsPage: React.FC = () => {
   const [doctorName, setDoctorName] = useState('');
   const [serviceName, setServiceName] = useState('');
   const [aptDate, setAptDate] = useState(new Date().toISOString().split('T')[0]);
+  const [bookMaxDate, setBookMaxDate] = useState(ClinicServiceApi.bookingDateBounds(7).max);
+  const bookMinDate = ClinicServiceApi.bookingDateBounds(7).min;
   const [aptTime, setAptTime] = useState('10:00 AM');
   const [duration, setDuration] = useState('45');
   const [notes, setNotes] = useState('');
@@ -122,11 +124,13 @@ export const AppointmentsPage: React.FC = () => {
   useEffect(() => {
     const loadMetadata = async () => {
       try {
-        const [docs, pats, services] = await Promise.all([
+        const [docs, pats, services, clinic] = await Promise.all([
           ClinicServiceApi.getDoctors(),
           PatientService.getPatients({ pageSize: 100 }),
           ClinicServiceApi.getServices(),
+          ClinicServiceApi.getClinicProfile().catch(() => null),
         ]);
+        setBookMaxDate(ClinicServiceApi.bookingDateBounds(clinic?.bookingHorizonDays || 7).max);
         setDoctorsList(docs);
         if (docs.length > 0) {
           setSelectedDoctorId(docs[0].id);
@@ -1088,7 +1092,8 @@ export const AppointmentsPage: React.FC = () => {
             <Input
               label="New Appointment Date"
               type="date"
-              min={minRescheduleDate || new Date().toISOString().split('T')[0]}
+              min={minRescheduleDate || bookMinDate}
+              max={bookMaxDate}
               value={rescheduleDate}
               onChange={(e) => setRescheduleDate(e.target.value)}
               required
@@ -1262,6 +1267,8 @@ export const AppointmentsPage: React.FC = () => {
             <Input
               label="Date"
               type="date"
+              min={bookMinDate}
+              max={bookMaxDate}
               value={aptDate}
               onChange={(e) => setAptDate(e.target.value)}
               required

@@ -29,7 +29,6 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'billing.manage',
     'billing.crm_view',
     'billing.crm_manage',
-    'billing.meta_ads_view',
   ],
   employee: [
     'dashboard.view',
@@ -60,22 +59,6 @@ export function can(user: User | null | undefined, permission: Permission): bool
   if (!user || !user.role) return false;
   const permissions = ROLE_PERMISSIONS[user.role] || [];
   return permissions.includes(permission);
-}
-
-/**
- * Check if a user has any of the specified permissions.
- */
-export function canAny(user: User | null | undefined, permissions: Permission[]): boolean {
-  if (!user || !user.role) return false;
-  return permissions.some((permission) => can(user, permission));
-}
-
-/**
- * Check if a user has all of the specified permissions.
- */
-export function canAll(user: User | null | undefined, permissions: Permission[]): boolean {
-  if (!user || !user.role) return false;
-  return permissions.every((permission) => can(user, permission));
 }
 
 /**

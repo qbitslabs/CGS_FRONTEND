@@ -1,4 +1,4 @@
-/* Clinic billing: patient invoices, Meta ads snapshot, and SaaS subscription.
+/* Clinic billing: patient invoices and SaaS subscription.
  * Invoices created at complete-visit are already paid; no extra receive-payment step. */
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
@@ -16,13 +16,6 @@ import {
   MessageCircle,
   Bot,
   Sparkles,
-  TrendingUp,
-  Target,
-  Image as ImageIcon,
-  Video,
-  Layers,
-  Copy,
-  ExternalLink,
 } from 'lucide-react';
 import { formatDate } from '../../utils/format';
 import {
@@ -62,8 +55,6 @@ import {
   CloudApiBillingSummary,
   CloudInvoice,
   Invoice,
-  MetaAdCreative,
-  MetaAdsSummary,
   PaymentMethod,
   PaymentStatus,
 } from '../../types';
@@ -76,12 +67,11 @@ export const BillingPage: React.FC = () => {
   const { user, can } = useAuth();
   const toast = useToast();
 
-  const [activeTab, setActiveTab] = useState<'patient-billing' | 'meta-ads' | 'cloud-billing'>('patient-billing');
+  const [activeTab, setActiveTab] = useState<'patient-billing' | 'cloud-billing'>('patient-billing');
   const [isLoading, setIsLoading] = useState(true);
   const [summary, setSummary] = useState<BillingSummary | null>(null);
   const [cloudBilling, setCloudBilling] = useState<CloudApiBillingSummary | null>(null);
   const [packagePlan, setPackagePlan] = useState<DashboardSummary['plan']>(null);
-  const [metaAds, setMetaAds] = useState<MetaAdsSummary | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -98,10 +88,6 @@ export const BillingPage: React.FC = () => {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
-  // Selected Meta Creative Preview Modal
-  const [selectedCreative, setSelectedCreative] = useState<MetaAdCreative | null>(null);
-  const [isCreativeModalOpen, setIsCreativeModalOpen] = useState(false);
-
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
   const [doctors, setDoctors] = useState<Array<{ id: string; name: string }>>([]);
   const [doctorFilter, setDoctorFilter] = useState('All');
@@ -112,12 +98,11 @@ export const BillingPage: React.FC = () => {
   const printRef = useRef<HTMLDivElement>(null);
 
   const canSeeCloud = can('billing.crm_view');
-  const canSeeMeta = can('billing.meta_ads_view');
 
   const fetchBillingData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [sum, invsRes, cloudRes, metaRes] = await Promise.all([
+      const [sum, invsRes, cloudRes] = await Promise.all([
         BillingService.getBillingSummary(seesAll ? doctorFilter : user?.doctorId),
         BillingService.getInvoices({
           search,
@@ -129,21 +114,19 @@ export const BillingPage: React.FC = () => {
           doctorId: seesAll ? doctorFilter : user?.doctorId,
         }),
         canSeeCloud ? BillingService.getCloudApiBilling() : Promise.resolve(null),
-        canSeeMeta ? BillingService.getMetaAdsPerformance() : Promise.resolve(null),
       ]);
       setSummary(sum);
       setInvoices(invsRes.data);
       setTotalItems(invsRes.total);
       setTotalPages(invsRes.totalPages);
       setCloudBilling(cloudRes);
-      setMetaAds(metaRes);
     } catch (err) {
       console.error(err);
       toast.error('Failed to load billing data');
     } finally {
       setIsLoading(false);
     }
-  }, [search, statusFilter, methodFilter, dateFilter, page, pageSize, doctorFilter, seesAll, user?.doctorId, canSeeCloud, canSeeMeta]);
+  }, [search, statusFilter, methodFilter, dateFilter, page, pageSize, doctorFilter, seesAll, user?.doctorId, canSeeCloud]);
 
   useEffect(() => {
     fetchBillingData();
@@ -151,8 +134,7 @@ export const BillingPage: React.FC = () => {
 
   useEffect(() => {
     if (activeTab === 'cloud-billing' && !canSeeCloud) setActiveTab('patient-billing');
-    if (activeTab === 'meta-ads' && !canSeeMeta) setActiveTab('patient-billing');
-  }, [activeTab, canSeeCloud, canSeeMeta]);
+  }, [activeTab, canSeeCloud]);
 
   useEffect(() => {
     if (activeTab !== 'cloud-billing' || !canSeeCloud) return;
@@ -220,15 +202,6 @@ export const BillingPage: React.FC = () => {
       label: 'Patient Treatment Invoices',
       icon: <Receipt size={16} />,
     },
-    ...(can('billing.meta_ads_view')
-      ? [
-          {
-            key: 'meta-ads',
-            label: 'Meta Creatives & Ad Spend',
-            icon: <Target size={16} />,
-          },
-        ]
-      : []),
     ...(can('billing.crm_view')
       ? [
           {
@@ -245,8 +218,8 @@ export const BillingPage: React.FC = () => {
       <PageHeader
         title="Clinic Billing & Financial Ledger"
         description={
-          canSeeCloud || canSeeMeta
-            ? 'Manage patient treatment invoices, track Meta ad spend, and view the clinic package.'
+          canSeeCloud
+            ? 'Manage patient treatment invoices and view the clinic package.'
             : 'Manage patient treatment invoices for the clinic.'
         }
         actions={
@@ -264,22 +237,6 @@ export const BillingPage: React.FC = () => {
                   inv.paymentStatus,
                   inv.paymentMethod,
                   formatDate(inv.date),
-                ])}
-              />
-            )}
-            {activeTab === 'meta-ads' && metaAds && (
-              <ExportExcelButton
-                filename="meta-campaigns"
-                headers={['Campaign', 'Platform', 'Spend', 'Impressions', 'CTR', 'Leads', 'Cost per lead', 'Status']}
-                rows={metaAds.campaigns.map((camp) => [
-                  camp.name,
-                  camp.platform,
-                  camp.spentAmount,
-                  camp.impressions,
-                  camp.ctr,
-                  camp.leadsGenerated,
-                  camp.costPerLead,
-                  camp.status,
                 ])}
               />
             )}
@@ -599,307 +556,6 @@ export const BillingPage: React.FC = () => {
         </div>
       )}
 
-      {/* ========================================================
-          TAB 2: META ADS & CREATIVES PERFORMANCE (DOCTOR ONLY)
-         ======================================================== */}
-      {activeTab === 'meta-ads' && metaAds && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* Ad Spend Top Metrics Overview */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-              gap: '16px',
-            }}
-          >
-            <StatCard
-              title="Total Meta Ad Spend"
-              value={`₹${metaAds.totalMonthlyAdSpend.toLocaleString('en-IN')}`}
-              change={
-                metaAds.monthlyBudget > 0
-                  ? `${Math.round((metaAds.totalMonthlyAdSpend / metaAds.monthlyBudget) * 100)}% of ₹${metaAds.monthlyBudget.toLocaleString('en-IN')} budget`
-                  : undefined
-              }
-              changeType="neutral"
-              icon={<DollarSign size={20} />}
-              iconBg="#f0fdf4"
-              iconColor="#16a34a"
-            />
-
-            <StatCard
-              title="Leads Acquired from Ads"
-              value={metaAds.totalLeadsGenerated}
-              icon={<Target size={20} />}
-              iconBg="#ecfeff"
-              iconColor="#0891b2"
-            />
-
-            <StatCard
-              title="Avg Cost Per Lead (CPL)"
-              value={`₹${metaAds.avgCostPerLead.toFixed(2)}`}
-              icon={<TrendingUp size={20} />}
-              iconBg="#eff6ff"
-              iconColor="#2563eb"
-            />
-
-            <StatCard
-              title="Estimated ROAS"
-              value={`${metaAds.roas}x`}
-              icon={<Sparkles size={20} />}
-              iconBg="#faf5ff"
-              iconColor="#9333ea"
-            />
-          </div>
-
-          {/* Active Campaigns Breakdown */}
-          <Card padding="md">
-            <CardHeader>
-              <div>
-                <CardTitle>Active Meta Ad Campaigns</CardTitle>
-                <CardDescription>Live performance metrics across Instagram Reels, Facebook Feed, and WhatsApp Ads.</CardDescription>
-              </div>
-              <Badge variant="success" size="md">
-                <CheckCircle2 size={13} />
-                3 Campaigns Active
-              </Badge>
-            </CardHeader>
-            <CardContent>
-              <TableContainer>
-                <Table>
-                  <Thead>
-                    <Tr isHoverable={false}>
-                      <Th>Campaign Name</Th>
-                      <Th>Platform</Th>
-                      <Th>Ad Spend</Th>
-                      <Th>Impressions</Th>
-                      <Th>CTR</Th>
-                      <Th>Leads</Th>
-                      <Th>Cost / Lead</Th>
-                      <Th>Status</Th>
-                    </Tr>
-                  </Thead>
-                  <Tbody>
-                    {metaAds.campaigns.map((camp) => (
-                      <Tr key={camp.id} isHoverable={false}>
-                        <Td>
-                          <div>
-                            <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{camp.name}</div>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{camp.objective}</div>
-                          </div>
-                        </Td>
-                        <Td>
-                          <Badge variant="neutral" size="sm">
-                            {camp.platform}
-                          </Badge>
-                        </Td>
-                        <Td>
-                          <div>
-                            <span style={{ fontWeight: 700, color: 'var(--c-primary-900)' }}>
-                              ₹{camp.spentAmount.toLocaleString('en-IN')}
-                            </span>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                              ₹{camp.dailyBudget}/day
-                            </div>
-                          </div>
-                        </Td>
-                        <Td>
-                          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                            {camp.impressions.toLocaleString('en-IN')}
-                          </span>
-                        </Td>
-                        <Td>
-                          <span style={{ fontWeight: 600, color: 'var(--status-success)' }}>
-                            {camp.ctr}%
-                          </span>
-                        </Td>
-                        <Td>
-                          <span style={{ fontWeight: 700, color: 'var(--c-primary-800)' }}>
-                            {camp.leadsGenerated}
-                          </span>
-                        </Td>
-                        <Td>
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                            ₹{camp.costPerLead.toFixed(2)}
-                          </span>
-                        </Td>
-                        <Td>
-                          <Badge variant="success" size="sm">
-                            {camp.status}
-                          </Badge>
-                        </Td>
-                      </Tr>
-                    ))}
-                  </Tbody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-
-          {/* High-Converting Creative Showcase */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                  High-Converting Meta Ad Creatives & Copy
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-                  Visual creative performance, copy messaging, and lead acquisition metrics.
-                </p>
-              </div>
-              <Badge variant="ai" size="md">
-                <Sparkles size={13} />
-                AI Dynamic Copy Active
-              </Badge>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
-              {metaAds.creatives.map((creative) => (
-                <div
-                  key={creative.id}
-                  style={{
-                    backgroundColor: '#ffffff',
-                    borderRadius: 'var(--radius-lg)',
-                    border: '1px solid var(--border-light)',
-                    boxShadow: 'var(--shadow-xs)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    overflow: 'hidden',
-                    transition: 'all 0.2s ease',
-                  }}
-                >
-                  {/* Creative Header Preview Banner */}
-                  <div
-                    style={{
-                      height: '110px',
-                      backgroundColor: creative.thumbnailColor,
-                      padding: '12px 16px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      color: '#ffffff',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(0, 0, 0, 0.35)',
-                          padding: '3px 8px',
-                          borderRadius: 'var(--radius-full)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                        }}
-                      >
-                        {creative.format === 'Video Reel' && <Video size={12} />}
-                        {creative.format === 'Carousel 3D' && <Layers size={12} />}
-                        {creative.format === 'Single Image' && <ImageIcon size={12} />}
-                        {creative.format === 'Story' && <ExternalLink size={12} />}
-                        {creative.format}
-                      </span>
-
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 600,
-                          backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                          padding: '2px 6px',
-                          borderRadius: 'var(--radius-sm)',
-                        }}
-                      >
-                        {creative.status}
-                      </span>
-                    </div>
-
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255, 255, 255, 0.9)' }}>
-                      {creative.targetProcedure}
-                    </div>
-                  </div>
-
-                  {/* Copy & Headline */}
-                  <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-                    <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
-                      {creative.headline}
-                    </div>
-
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4, margin: 0, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {creative.primaryText}
-                    </p>
-
-                    {/* Stats Grid */}
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 1fr)',
-                        gap: '6px',
-                        backgroundColor: 'var(--c-slate-50)',
-                        padding: '10px',
-                        borderRadius: 'var(--radius-md)',
-                        border: '1px solid var(--border-light)',
-                        marginTop: 'auto',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>CTR</div>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--status-success)' }}>{creative.ctr}%</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Leads</div>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--c-primary-800)' }}>{creative.leadsGenerated}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>CPL</div>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>₹{creative.costPerLead}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Actions Footer */}
-                  <div
-                    style={{
-                      padding: '12px 16px',
-                      borderTop: '1px solid var(--border-light)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      backgroundColor: '#fafafa',
-                    }}
-                  >
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(`${creative.headline}\n\n${creative.primaryText}`);
-                        toast.success('Ad Copy Copied', 'Ad headline and primary copy copied to clipboard.');
-                      }}
-                      leftIcon={<Copy size={13} />}
-                      style={{ fontSize: '11px', height: '28px' }}
-                    >
-                      Copy Text
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedCreative(creative);
-                        setIsCreativeModalOpen(true);
-                      }}
-                      leftIcon={<Eye size={13} />}
-                      style={{ fontSize: '11px', height: '28px' }}
-                    >
-                      Full Preview
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ========================================================
           TAB 3: CRM & CLOUD API USAGE BILLING
@@ -1138,118 +794,6 @@ export const BillingPage: React.FC = () => {
         </div>
       )}
 
-      {/* ========================================================
-          MODAL: META CREATIVE FULL PREVIEW
-         ======================================================== */}
-      {selectedCreative && (
-        <Modal
-          isOpen={isCreativeModalOpen}
-          onClose={() => setIsCreativeModalOpen(false)}
-          title={`Ad Creative: ${selectedCreative.title}`}
-          description={`Target: ${selectedCreative.targetProcedure} • Format: ${selectedCreative.format}`}
-          maxWidth="560px"
-          footer={
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  navigator.clipboard?.writeText(`${selectedCreative.headline}\n\n${selectedCreative.primaryText}`);
-                  toast.success('Ad Copy Copied', 'Ad headline and copy copied to clipboard.');
-                }}
-                leftIcon={<Copy size={14} />}
-              >
-                Copy Ad Copy
-              </Button>
-              <Button variant="primary" size="sm" onClick={() => setIsCreativeModalOpen(false)}>
-                Close Preview
-              </Button>
-            </div>
-          }
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Meta Ad Mock Card */}
-            <div
-              style={{
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border-light)',
-                overflow: 'hidden',
-                backgroundColor: '#ffffff',
-              }}
-            >
-              {/* Sponsored Header */}
-              <div style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: 'var(--c-primary-700)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '12px' }}>
-                  AD
-                </div>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Aura Dental Care</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Sponsored • Instagram & Facebook</div>
-                </div>
-              </div>
-
-              {/* Primary Text */}
-              <div style={{ padding: '12px 14px', fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5 }}>
-                {selectedCreative.primaryText}
-              </div>
-
-              {/* Creative Media Banner */}
-              <div
-                style={{
-                  height: '180px',
-                  backgroundColor: selectedCreative.thumbnailColor,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ffffff',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  padding: '20px',
-                  textAlign: 'center',
-                }}
-              >
-                <div style={{ fontSize: '18px', fontWeight: 800, textShadow: '0 2px 4px rgba(0,0,0,0.3)' }}>
-                  {selectedCreative.headline}
-                </div>
-                <Badge variant="neutral" size="sm" style={{ backgroundColor: 'rgba(255,255,255,0.25)', color: '#ffffff' }}>
-                  {selectedCreative.targetProcedure}
-                </Badge>
-              </div>
-
-              {/* CTA Banner */}
-              <div style={{ padding: '12px 14px', backgroundColor: 'var(--c-slate-50)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-light)' }}>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase' }}>auradental.in</div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Book Free Consultation</div>
-                </div>
-                <Button variant="primary" size="sm" style={{ pointerEvents: 'none' }}>
-                  Book Now
-                </Button>
-              </div>
-            </div>
-
-            {/* Performance Stats Breakdown */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '10px' }}>
-              <div style={{ backgroundColor: 'var(--c-slate-50)', padding: '10px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Impressions</span>
-                <div style={{ fontSize: '14px', fontWeight: 700 }}>{selectedCreative.impressions.toLocaleString('en-IN')}</div>
-              </div>
-              <div style={{ backgroundColor: 'var(--c-slate-50)', padding: '10px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Clicks (CTR)</span>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--status-success)' }}>{selectedCreative.clicks} ({selectedCreative.ctr}%)</div>
-              </div>
-              <div style={{ backgroundColor: 'var(--c-slate-50)', padding: '10px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Leads Generated</span>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--c-primary-800)' }}>{selectedCreative.leadsGenerated}</div>
-              </div>
-              <div style={{ backgroundColor: 'var(--c-slate-50)', padding: '10px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Cost Per Lead</span>
-                <div style={{ fontSize: '14px', fontWeight: 700 }}>₹{selectedCreative.costPerLead}</div>
-              </div>
-            </div>
-          </div>
-        </Modal>
-      )}
 
       {/* ========================================================
           MODAL: INVOICE DETAIL & PRINT/DOWNLOAD
